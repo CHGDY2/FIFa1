@@ -1,0 +1,113 @@
+--════════════════════════════════--
+--   SUPER GOALKEEPER PRO SYSTEM   --
+--      Auto Save + Dive + Block   --
+--════════════════════════════════--
+
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local root = char:WaitForChild("HumanoidRootPart")
+
+--════════ GUI ═════════--
+
+local ui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+ui.ResetOnSpawn = false
+
+local function newBtn(name, posY)
+    local b = Instance.new("TextButton", ui)
+    b.Size = UDim2.new(0, 180, 0, 45)
+    b.Position = UDim2.new(0.05, 0, posY, 0)
+    b.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 20
+    b.Text = name.." : OFF"
+    return b
+end
+
+local autoSaveBtn = newBtn("AutoSave", 0.45)
+local autoDiveBtn = newBtn("AutoDive", 0.52)
+local autoBlockBtn = newBtn("AutoBlock", 0.59)
+local smoothBtn   = newBtn("SmoothMode", 0.66)
+
+local AutoSave = false
+local AutoDive = false
+local AutoBlock = false
+local Smooth = false
+
+local function toggle(btn, val)
+    val = not val
+    btn.Text = btn.Text:split(":")[1] .. (val and " : ON" or " : OFF")
+    btn.BackgroundColor3 = val and Color3.fromRGB(0,150,50) or Color3.fromRGB(40,40,40)
+    return val
+end
+
+autoSaveBtn.MouseButton1Click:Connect(function() AutoSave = toggle(autoSaveBtn, AutoSave) end)
+autoDiveBtn.MouseButton1Click:Connect(function() AutoDive = toggle(autoDiveBtn, AutoDive) end)
+autoBlockBtn.MouseButton1Click:Connect(function() AutoBlock = toggle(autoBlockBtn, AutoBlock) end)
+smoothBtn.MouseButton1Click:Connect(function() Smooth = toggle(smoothBtn, Smooth) end)
+
+--════════ หา "บอล" ═════════--
+
+local function findBall()
+    for _, v in ipairs(workspace:GetChildren()) do
+        if v:IsA("BasePart") and (v.Name == "Football" or v.Name == "Ball") then
+            return v
+        end
+    end
+    return nil
+end
+
+--════════ ระบบ Soft Move (โหมดเนียน) ═════════--
+
+local function moveSmooth(targetPos)
+    root.CFrame = root.CFrame:Lerp(
+        CFrame.new(targetPos),
+        0.15 -- ค่อย ๆ ขยับธรรมชาติ
+    )
+end
+
+--════════ LOOP หลัก ═════════--
+
+task.spawn(function()
+    while task.wait(0.03) do
+        local ball = findBall()
+        if not ball then continue end
+
+        local ballPos = ball.Position
+        local dist = (ballPos - root.Position).Magnitude
+
+        --════════ AUTO SAVE ═════════--
+        if AutoSave and dist < 55 then
+            local target = Vector3.new(ballPos.X, root.Position.Y, root.Position.Z)
+            if Smooth then 
+                moveSmooth(target)
+            else
+                root.CFrame = CFrame.new(target)
+            end
+        end
+
+        --════════ AUTO DIVE (พุ่งตัว) ═════════--
+        if AutoDive and dist < 45 then
+            local direction = (ball.Velocity).Unit
+            local divePos = root.Position + direction * 12
+
+            if Smooth then 
+                moveSmooth(divePos)
+            else
+                root.CFrame = CFrame.new(divePos)
+            end
+        end
+
+        --════════ AUTO BLOCK (โหมดไวสุด) ═════════--
+        if AutoBlock and dist < 60 then
+            local blockX = ballPos.X + (ball.Velocity.X * 0.2)
+
+            local target = Vector3.new(blockX, root.Position.Y, root.Position.Z)
+            if Smooth then
+                moveSmooth(target)
+            else
+                root.CFrame = CFrame.new(target)
+            end
+        end
+    end
+end)
